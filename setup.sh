@@ -4,8 +4,8 @@
 
 set -e
 
-conda create -n FLORA python=3.10.8 -y
-conda activate FLORA
+conda create -n BrainStrata python=3.10.8 -y
+conda activate BrainStrata
 
 conda install numpy matplotlib tqdm scikit-image jupyterlab -y
 conda install -c conda-forge accelerate -y

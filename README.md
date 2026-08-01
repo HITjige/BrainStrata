@@ -28,7 +28,7 @@ Overall Architecture of BrainStrata.
 <!-- ## Environment setup -->
 <h2 style="border-bottom: 1px solid lightgray; margin-bottom: 5px;">Environment setup</h2>
 
-Run ``setup.sh`` to quickly create a conda environment that contains the packages necessary to run our scripts; activate the environment with conda activate FLORA.
+Run ``setup.sh`` to quickly create a conda environment that contains the packages necessary to run our scripts; activate the environment with conda activate BrainStrata.
 
 
 ```
@@ -59,11 +59,12 @@ THINGS-Images |  [Download](https://osf.io/rdxy2)
 
 
 #### 1. Visual Retrieval
-We provide the script to train the model for ``joint subject training`` Please modify your data set path and run:
+We provide the script to train the model for ``joint subject and modality training``. First, change the directory.
 ```
 cd Retrieval/
-
-# Stage 1
+```
+For stage 1, please modify your data set path and run:
+```
 python -u retrieval_joint_train_EEG_TSSAR_fMRI_rerank_roi_patch_MEG_rerank_concept_matching_hier_align.py
 --logger --gpu cuda:0 --output_dir ./outputs/contrast --modalities eeg meg fmri --eval_modalities eeg meg fmri \
 --name BrainStrata_eeg_meg_fMRI_retrieval_concept_matching_b128_joint_train --batch_size 128 \
@@ -73,9 +74,9 @@ python -u retrieval_joint_train_EEG_TSSAR_fMRI_rerank_roi_patch_MEG_rerank_conce
 --eeg_data_path [/path/to/eeg_data] \
 --meg_data_path [/path/to/meg_data] \
 --fmri_data_path [/path/to/fmri_data]
-
-# Stage 2
-# You can replace the modality with meg or fmri
+```
+For stage 2, you can finetune the BrainStrata on THINGS-EEG dataset.
+```
 python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --logger --gpu cuda:0 --output_dir ./outputs/contrast --modalities eeg --eval_modalities eeg \
 --name BrainStrata_eeg_meg_fMRI_retrieval_b256_joint_train_eeg_finetuning --batch_size 256 \
 --encoder_type Unified_TSSAR_ROI_Patch \
@@ -87,20 +88,48 @@ python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.p
 --eeg_data_path [/path/to/eeg_data] \
 --ckpt_path [/path/to/stage_1_checkpoint]
 ```
+Similarily, you can finetune the BrainStrata on THINGS-MEG dataset.
+```
+python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --logger --gpu cuda:0 --output_dir ./outputs/contrast --modalities meg --eval_modalities meg \
+--name BrainStrata_eeg_meg_fMRI_retrieval_b128_joint_train_meg_finetuning --batch_size 128 \
+--encoder_type Unified_TSSAR_ROI_Patch \
+--fusion_branch --fusion_mode gating_uni_dim \
+--freeze_semantic_decoder \
+--load_prototypes \
+--ema_update_prototypes \
+--wo_loss_hierarchical_align \
+--meg_data_path [/path/to/meg_data] \
+--ckpt_path [/path/to/stage_1_checkpoint]
+```
+Similarily, you can finetune the BrainStrata on THINGS-fMRI dataset.
+```
+python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --logger --gpu cuda:0 --output_dir ./outputs/contrast --modalities fmri --eval_modalities fmri \
+--name FLORA_eeg_meg_fMRI_retrieval_b256_joint_train_fmri_finetuning --batch_size 256 \
+--encoder_type Unified_TSSAR_ROI_Patch \
+--fusion_branch --fusion_mode gating_uni_dim \
+--freeze_semantic_decoder \
+--ema_update_prototypes \
+--wo_loss_hierarchical_align \
+--fmri_data_path [/path/to/fmri_data] \
+--ckpt_path [/path/to/stage_1_checkpoint]
+```
 
 We provide the script to evaluation the model:
 ```
-python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --gpu cuda:0 --output_dir ./outputs/contrast --modalities eeg meg fmri --eval_modalities eeg \
---name BrainStrata_eeg_meg_fMRI_retrieval_b256_joint_train_eeg_eval --batch_size 256 \
+python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --gpu cuda:0 --output_dir ./outputs/contrast --modalities eeg meg fmri --eval_modalities [eeg/meg/fmri] \
+--batch_size 256 \
 --encoder_type Unified_TSSAR_ROI_Patch \
 --fusion_branch --fusion_mode gating_uni_dim \
 --eval --ckpt_path [/path/to/stage_2_checkpoint]
 ```
 
 #### 2. Visual Reconstruction
-We provide training and evaluation procedure in `Reconstrution/Generation_metrics_eeg_unified_model.ipynb` and `Reconstrution/Reconstruction_Metrics_EEG.ipynb`.
+We provide training and evaluation procedure in `Retrieval/Generation_metrics_eeg_unified_model.ipynb` and `Retrieval/Reconstruction_Metrics_EEG.ipynb`, respectively.
 
 #### 3. Visual Captioning
 
-We provide training and evaluation procedure in `Captioning/Caption_metrics_eeg.ipynb`.
-
+We provide training procedure in `Retrieval/Caption_metrics_eeg.ipynb`. You can run the following script to evaluate the predicted captions.
+```
+python eval_caption.py --candidates_path [path/to/predicted_captions] \
+--image_dir [path/to/images] --references_path [path/to/target_captions]
+```
