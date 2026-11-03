@@ -114,7 +114,7 @@ python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.p
 --ckpt_path [/path/to/stage_1_checkpoint]
 ```
 
-We provide the script to evaluation the model:
+We provide the script to evaluate the model:
 ```
 python -u retrieval_joint_train_EEG_MEG_TSSAR_fMRI_rerank_roi_patch_hier_align.py --gpu cuda:0 --output_dir ./outputs/contrast --modalities eeg meg fmri --eval_modalities [eeg/meg/fmri] \
 --batch_size 256 \
