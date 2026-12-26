@@ -25,7 +25,7 @@ from loss import ClipLoss
 import argparse
 from torch import nn
 from torch.optim import AdamW
-from retrieval_joint_train_fMRI_medformer_rerank_roi_patch_hier_align import ATMS as FMRIEncoder, Config as fMRIConfig
+from retrieval_joint_train_fMRI_rerank_roi_patch_hier_align import ATMS as FMRIEncoder, Config as fMRIConfig
 from retrieval_joint_train_EEG_CBraMod_unified_len_hier_align import TSSAR as EEGEncoder, Config as EEGConfig
 from retrieval_joint_train_MEG_CBraMod_unified_len_hier_align import TSSAR as MEGEncoder, Config as MEGConfig
 import argparse
@@ -162,7 +162,7 @@ def train_model(unified_model, dataloader, optimizer, device, text_features_all,
         if "meg" in unified_model.modalities:
             proj_meg_latent, _, meg_fusion_latent, meg_latent, meg_latent_low, meg_latent_high, mask = unified_model.meg_encoder(meg_data, meg_subject_ids, do_proj=True, training=True)
         if "fmri" in unified_model.modalities:
-            proj_fmri_latent, fmri_cls_token, fmri_register_tokens, fmri_latent, fmri_recon_latent, fmri_fusion_latent, fmri_latent_low, fmri_latent_high = unified_model.fmri_encoder(fmri_data, fmri_subject_ids)
+            proj_fmri_latent, fmri_cls_token, fmri_latent, fmri_recon_latent, fmri_fusion_latent, fmri_latent_low, fmri_latent_high = unified_model.fmri_encoder(fmri_data, fmri_subject_ids)
 
         if not config.wo_loss_fusion and config.fusion_branch:
             eeg_fusion_latent_norm = eeg_fusion_latent / eeg_fusion_latent.norm(p=2, dim=-1, keepdim=True)
@@ -441,7 +441,7 @@ def evaluate_retrieval(unified_model, dataloader, device, text_features_all, img
                 logit_scale = unified_model.meg_encoder.logit_scale.float()
 
             elif eval_modality == 'fmri':
-                proj_latent, cls_token, register_tokens, latent, recon_latent, _, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
+                proj_latent, cls_token, latent, recon_latent, _, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
                 logit_scale = unified_model.fmri_encoder.logit_scale.float()
             
             img_loss = clip_loss_func(proj_latent, img_features, logit_scale)

@@ -269,7 +269,7 @@ class EncoderLayer(nn.Module):
         else:
             from omegaconf import OmegaConf
             import os
-            config = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/BrainStrata/configs/config_moe.yaml"))
+            config = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/configs/config_moe.yaml"))
             config = OmegaConf.structured(config)
             self.mlp = MoE(config, d_model, d_ff, dropout, activation)
 

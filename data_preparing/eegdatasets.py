@@ -24,7 +24,7 @@ import json
 from omegaconf import OmegaConf
 import os
 
-cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/BrainStrata/configs/config_rerank.yaml"))
+cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/configs/config_rerank.yaml"))
 cfg = OmegaConf.structured(cfg)
 
 # Access the paths from the config

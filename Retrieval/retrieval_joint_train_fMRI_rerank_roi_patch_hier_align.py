@@ -147,7 +147,6 @@ class Config:
         self.activation = 'gelu'               # Activation function
         self.enc_in = 23                         # Encoder input dimension (example value)
         self.dual_branch = False               # Whether to use dual branch
-        self.num_register_tokens = 0          # Number of register tokens
         self.moe = False
         self.pos_embed = False
         self.fusion_branch = False
@@ -341,7 +340,7 @@ class SubjectRoiFiLM(nn.Module):
 
 
 class SubjectROIEmbedding(nn.Module):
-    def __init__(self, c_in, d_model, n_rois, joint_train=False, num_subjects=None, modality_emb=False, num_register_tokens=4, pos_embed=False):
+    def __init__(self, c_in, d_model, n_rois, joint_train=False, num_subjects=None, modality_emb=False, pos_embed=False):
         super(SubjectROIEmbedding, self).__init__()
         self.joint_train = joint_train
         self.n_rois = n_rois
@@ -365,10 +364,6 @@ class SubjectROIEmbedding(nn.Module):
         if pos_embed:
             self.pos_embed = nn.Parameter(torch.zeros(23, d_model))
             nn.init.uniform_(self.pos_embed, -0.02, 0.02)
-
-        self.num_register_tokens = num_register_tokens
-        if num_register_tokens > 0:
-            self.register_tokens = nn.Parameter(torch.randn(num_register_tokens, d_model))
 
     def forward(self, x, subject_ids=None):
         batch_size = x.shape[0]
@@ -394,10 +389,6 @@ class SubjectROIEmbedding(nn.Module):
         x_low = x[:, :3]
         x_high = x[:, -3:]
 
-        if self.num_register_tokens > 0:
-            register_tokens = self.register_tokens.unsqueeze(0).expand(batch_size, -1, -1)  # (batch_size, num_register_tokens, d_model)
-            x = torch.cat((register_tokens, x), dim=1)  # 在序列维度上拼接 (batch_size, seq_len + num_register_tokens, d_model)
-
         if self.subject_embedding is not None:
             subject_emb = self.subject_embedding(subject_ids).unsqueeze(1)  # (batch_size, 1, d_model)
             x = torch.cat([subject_emb, x], dim=1)  # 在序列维度上拼接 (batch_size, seq_len + 1, d_model)
@@ -418,10 +409,9 @@ class iTransformer(nn.Module):
         self.pred_len = configs.pred_len
         self.output_attention = configs.output_attention
         self.joint_train = joint_train
-        self.num_register_tokens = configs.num_register_tokens
         self.hier_align = hier_align
 
-        self.enc_embedding = SubjectROIEmbedding(configs.seq_len, configs.d_model, configs.enc_in, joint_train=joint_train, num_subjects=num_subjects, num_register_tokens=configs.num_register_tokens, pos_embed=configs.pos_embed)
+        self.enc_embedding = SubjectROIEmbedding(configs.seq_len, configs.d_model, configs.enc_in, joint_train=joint_train, num_subjects=num_subjects, pos_embed=configs.pos_embed)
 
         # Encoder
         self.encoder = Encoder(
@@ -476,20 +466,17 @@ class iTransformer(nn.Module):
         if self.joint_train:
             cls_token = enc_out_recon[:, 0]
             # enc_out = enc_out[:, 1:, :]
-            enc_out_seman = enc_out_seman[:, 2 + self.num_register_tokens:, :] if self.enc_embedding.modality_embedding is not None else enc_out_seman[:, 1 + self.num_register_tokens:, :]
+            roi_start = 2 if self.enc_embedding.modality_embedding is not None else 1
+            enc_out_seman = enc_out_seman[:, roi_start:, :]
             if self.dual_branch:
-                enc_out_recon = enc_out_recon[:, 2 + self.num_register_tokens:, :] if self.enc_embedding.modality_embedding is not None else enc_out_recon[:, 1 + self.num_register_tokens:, :]
+                enc_out_recon = enc_out_recon[:, roi_start:, :]
             else:
                 enc_out_recon = enc_out_seman
 
         if self.hier_align:
             enc_out_seman = enc_out_seman + enc_out_low_seman_padding + enc_out_high_seman_padding  # 在特征维度上相加融合
 
-        register_tokens = None
-        if self.num_register_tokens > 0:
-            register_tokens = enc_out_recon[:, 2:2 + self.num_register_tokens, :] if self.enc_embedding.modality_embedding is not None else enc_out_recon[:, 1:1 + self.num_register_tokens:, :]
-        
-        return enc_out_seman, cls_token, register_tokens, enc_out_recon, enc_out_low_seman, enc_out_high_seman  # 返回语义编码、cls token和重建编码
+        return enc_out_seman, cls_token, enc_out_recon, enc_out_low_seman, enc_out_high_seman  # 返回语义编码、cls token和重建编码
 
 
 class PatchEmbedding(nn.Module):
@@ -644,11 +631,11 @@ class ATMS(nn.Module):
         self.register_buffer("prototypes", torch.randn(self.num_concepts, self.latent_dim))
         
     def forward(self, x, subject_ids):
-        x_seman, cls_token, register_tokens, x_recon, x_seman_low, x_seman_high = self.encoder(x, None, subject_ids)  # (b, 23, d)
+        x_seman, cls_token, x_recon, x_seman_low, x_seman_high = self.encoder(x, None, subject_ids)  # (b, 23, d)
 
         out, fusion_out = self.proj(x_seman)
 
-        return out, cls_token, register_tokens, x_seman, x_recon, fusion_out, x_seman_low, x_seman_high  # 返回投影后的特征、cls token、语义编码和重建编码
+        return out, cls_token, x_seman, x_recon, fusion_out, x_seman_low, x_seman_high  # 返回投影后的特征、cls token、语义编码和重建编码
 
     def hierarchical_align(self, neurons_low, low_img_features, neurons_high, high_img_features):
         # 低层次对齐
@@ -694,19 +681,10 @@ class ATMS(nn.Module):
 
         return out, fusion_out
 
-    def decode(self, x, cls_token, register_tokens):
-        if register_tokens is not None:
-            x = torch.cat((register_tokens, x), dim=1)  # Add register tokens at the beginning
-        x = torch.cat((cls_token.unsqueeze(1), x), dim=1)  # Add cls_token at the beginning
+    def decode(self, x, cls_token):
+        x = torch.cat((cls_token.unsqueeze(1), x), dim=1)
+        return self.recon_decoder(x)[:, 1:]
 
-        x = self.recon_decoder(x)
-
-        x = x[:, 1:]
-        if register_tokens is not None:
-            x = x[:, self.num_register_tokens:]
-
-        return x
-    
     @torch.no_grad() # EMA更新不应有梯度
     def update_prototypes(self, latents, concept_indices):
         """
@@ -793,7 +771,7 @@ def train_model(sub, eeg_model, dataloader, optimizer, device, text_features_all
         batch_size = eeg_data.size(0)  # Assuming the first element is the data tensor
         subject_ids = [extract_id_from_string(sub_id) for sub_id in sub_ids]
         subject_ids = torch.tensor(subject_ids, dtype=torch.long).to(device) - 1
-        eeg_features, cls_token, register_tokens, _, recon_latent, _, eeg_features_low, eeg_features_high = eeg_model(eeg_data, subject_ids)
+        eeg_features, cls_token, _, recon_latent, _, eeg_features_low, eeg_features_high = eeg_model(eeg_data, subject_ids)
         
         # features_list.append(eeg_features)
         logit_scale = eeg_model.logit_scale
@@ -809,7 +787,7 @@ def train_model(sub, eeg_model, dataloader, optimizer, device, text_features_all
 
         # b) 自监督重建 (L_recon)
         if not config.wo_loss_recon:
-            recon = eeg_model.decode(recon_latent, cls_token, register_tokens)
+            recon = eeg_model.decode(recon_latent, cls_token)
             loss_recon = F.mse_loss(recon, eeg_data)
 
         if not config.wo_loss_proto:
@@ -903,7 +881,7 @@ def evaluate_model(sub, eeg_model, dataloader, device, text_features_all, img_fe
             batch_size = eeg_data.size(0)  # Assuming the first element is the data tensor
             subject_ids = [extract_id_from_string(sub_id) for sub_id in sub_ids]
             subject_ids = torch.tensor(subject_ids, dtype=torch.long).to(device) - 1
-            eeg_features, cls_token, register_tokens, _, recon_latent, _, _, _ = eeg_model(eeg_data, subject_ids)
+            eeg_features, cls_token, _, recon_latent, _, _, _ = eeg_model(eeg_data, subject_ids)
             # if config.eval:
             #     all_fmri_features.append(eeg_features.detach().cpu())
 
@@ -916,7 +894,7 @@ def evaluate_model(sub, eeg_model, dataloader, device, text_features_all, img_fe
             # loss = img_loss*alpha + text_loss*(1-alpha)
              # b) 自监督重建 (L_recon)
             if not config.wo_loss_recon:
-                recon = eeg_model.decode(recon_latent, cls_token, register_tokens)
+                recon = eeg_model.decode(recon_latent, cls_token)
                 loss_recon = F.mse_loss(recon, eeg_data)
 
             loss = loss_recon + loss_concept_clip
@@ -1165,7 +1143,6 @@ def main():
     parser.add_argument('--depth', type=int, default=4, help='Number of encoder layers (depth)')  # 新增depth参数    
     parser.add_argument('--no_ave', action='store_true', default=False, help='Do not average the test data within the same concept')
     parser.add_argument('--dual_branch', action='store_true', default=False, help='Use dual-branch (seman and recon) encoder')
-    parser.add_argument('--num_register_tokens', type=int, default=0, help='Number of register tokens')
     parser.add_argument('--eval', action='store_true', default=False, help='Evaluate the model')
     parser.add_argument('--ckpt_path', type=str, default=None, help='Path to the checkpoint file')
     parser.add_argument('--pos_embed', action='store_true', default=False, help='Employ positional embedding')

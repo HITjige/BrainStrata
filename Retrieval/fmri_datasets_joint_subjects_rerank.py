@@ -18,7 +18,7 @@ device = "cuda:0" if torch.cuda.is_available() else "cpu"
 from omegaconf import OmegaConf
 import os
 
-cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/BrainStrata/configs/config_rerank.yaml"))
+cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/configs/config_rerank.yaml"))
 cfg = OmegaConf.structured(cfg)
 # Access the paths from the config
 img_directory_training = cfg.fmridataset.img_directory_training
@@ -118,10 +118,10 @@ class fMRIDataset():
             # Try to load the saved features if they exist
             if self.use_caption:
                 model_type = 'ViT-L-14'
-                features_filename = f'/usr/data/Document/BrainStrata/BrainStrata/Retrieval/rerank_fMRI_{model_type}_pixel_features_train.pt' if self.train else f'/usr/data/Document/BrainStrata/BrainStrata/Retrieval/rerank_fMRI_{model_type}_pixel_features_test.pt'
+                features_filename = f'/usr/data/Document/BrainStrata/Retrieval/rerank_fMRI_{model_type}_pixel_features_train.pt' if self.train else f'/usr/data/Document/BrainStrata/Retrieval/rerank_fMRI_{model_type}_pixel_features_test.pt'
             else:
                 model_type = 'ViT-H-14'
-                features_filename = f"/usr/data/Document/BrainStrata/BrainStrata/Retrieval/rerank_fMRI_{model_type}_features_train.pt" if self.train else f"/usr/data/Document/BrainStrata/BrainStrata/Retrieval/rerank_fMRI_{model_type}_features_test.pt"
+                features_filename = f"/usr/data/Document/BrainStrata/Retrieval/rerank_fMRI_{model_type}_features_train.pt" if self.train else f"/usr/data/Document/BrainStrata/Retrieval/rerank_fMRI_{model_type}_features_test.pt"
             
             if os.path.exists(features_filename):
                 saved_features = torch.load(features_filename)
@@ -157,7 +157,7 @@ class fMRIDataset():
             self.img_features = self.ImageEncoder(self.img)
 
         if hier_align:
-            features_path = "/usr/data/Document/BrainStrata/BrainStrata/Retrieval"
+            features_path = "/usr/data/Document/BrainStrata/Retrieval"
             with open(os.path.join(features_path, f'THINGS_fMRI_image_features_{align_img_feature_dim}.pkl'), 'rb') as f:
                 multi_layer_img_features = pickle.load(f)
             self.low_img_features = multi_layer_img_features[:, low_level_layer]

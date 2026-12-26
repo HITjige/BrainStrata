@@ -26,7 +26,7 @@ from loss import ClipLoss
 import argparse
 from torch import nn
 from torch.optim import AdamW
-from retrieval_joint_train_fMRI_medformer_rerank_roi_patch_hier_align import ATMS as FMRIEncoder, Config as fMRIConfig
+from retrieval_joint_train_fMRI_rerank_roi_patch_hier_align import ATMS as FMRIEncoder, Config as fMRIConfig
 from retrieval_joint_train_EEG_CBraMod_unified_len_hier_align import TSSAR as EEGEncoder, Config as EEGConfig
 from retrieval_joint_train_MEG_CBraMod_unified_len_hier_align import TSSAR as MEGEncoder, Config as MEGConfig
 import argparse
@@ -57,7 +57,6 @@ class UnifiedEncoder(nn.Module):
         super(UnifiedEncoder, self).__init__()
         self.modalities = modalities
         self.joint_train = joint_train
-        self.num_register_tokens = configs["EEG_config"].num_register_tokens
 
         self.eeg_encoder = EEGEncoder(joint_train=joint_train, configs=configs["EEG_config"])
         if "meg" in modalities:
@@ -144,7 +143,7 @@ def train_model(unified_model, dataloader, optimizer, device, text_features_all,
         elif "meg" in modal:
             proj_latent, _, fusion_latent, latent, latent_low, latent_high, mask = unified_model.meg_encoder(data, subject_ids, do_proj=True, training=True)
         elif "fmri" in modal:
-            proj_latent, cls_token, register_tokens, latent, _, fusion_latent, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
+            proj_latent, cls_token, latent, _, fusion_latent, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
 
         # 计算损失
         # a) 自监督重建损失
@@ -290,7 +289,7 @@ def evaluate_model(unified_model, dataloader, device, text_features_all, img_fea
         elif "meg" in modal:
             proj_latent, _, fusion_latent, latent, _, _, mask = unified_model.meg_encoder(data, subject_ids, do_proj=True, training=False)
         elif "fmri" in modal:
-            proj_latent, cls_token, register_tokens, latent, _, fusion_latent, _, _ = unified_model.fmri_encoder(data, subject_ids)
+            proj_latent, cls_token, latent, _, fusion_latent, _, _ = unified_model.fmri_encoder(data, subject_ids)
 
         # 计算损失
         # a) 自监督重建损失
@@ -417,7 +416,7 @@ def evaluate_retrieval(unified_model, dataloader, device, text_features_all, img
                 logit_scale = unified_model.meg_encoder.logit_scale.float()
 
             elif eval_modality == 'fmri':
-                proj_latent, cls_token, register_tokens, latent, _, fusion_latent, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
+                proj_latent, cls_token, latent, _, fusion_latent, latent_low, latent_high = unified_model.fmri_encoder(data, subject_ids)
                 if config.eval and config.save_features:
                     all_fmri_features.append(proj_latent.detach().cpu())
                     all_fmri_fusion_features.append(fusion_latent.detach().cpu())

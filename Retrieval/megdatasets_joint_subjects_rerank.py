@@ -17,7 +17,7 @@ from omegaconf import OmegaConf
 import os
 import itertools
 
-cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/BrainStrata/configs/config_rerank.yaml"))
+cfg = OmegaConf.load(os.path.join("/usr/data/Document/BrainStrata/configs/config_rerank.yaml"))
 cfg = OmegaConf.structured(cfg)
 # Access the paths from the config
 img_directory_training = cfg.megdataset.img_directory_training
@@ -58,7 +58,7 @@ class MEGDataset():
         if self.classes is None and self.pictures is None:
             # Try to load the saved features if they exist
             # features_path = "/home/eeg/Document/EEG_Image_decode/Retrieval"
-            features_path = "/usr/data/Document/BrainStrata/BrainStrata/Retrieval"
+            features_path = "/usr/data/Document/BrainStrata/Retrieval"
             features_filename = os.path.join(features_path, f'rerank_meg_{model_type}_features_train.pt') if self.train else os.path.join(features_path, f'rerank_meg_{model_type}_features_test.pt')
             
             if os.path.exists(features_filename):

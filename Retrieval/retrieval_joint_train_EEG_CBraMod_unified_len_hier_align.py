@@ -344,7 +344,6 @@ class Config:
         self.enc_in = 63                        # Encoder input dimension (example value)
         self.patch_size = 25                     # Patch size
         self.dual_branch = False               # Whether to use dual branch
-        self.num_register_tokens = 0          # Number of register tokens
         self.moe = False
         self.pos_embed = True
         self.fusion_branch = False
@@ -375,7 +374,7 @@ class TSSAR(nn.Module):
         self.proj_eeg = Proj_eeg()
 
         if self.use_fmri_model_proj:
-            from retrieval_joint_train_fMRI_medformer_rerank_roi_patch_hier_align import ATMS as fMRIEncoder, Config as fMRIConfig
+            from retrieval_joint_train_fMRI_rerank_roi_patch_hier_align import ATMS as fMRIEncoder, Config as fMRIConfig
             fMRI_config = fMRIConfig()
             self.fmri_model = fMRIEncoder(joint_train=True, num_subjects=3, configs=fMRI_config)
             fmri_ckpt_path = configs.fmri_ckpt_path
@@ -979,8 +978,8 @@ def evaluate_model(sub, eeg_model, dataloader, device, text_features_all, img_fe
         all_features = torch.cat(all_features, dim=0).numpy()
         all_subjects = torch.cat(all_subjects, dim=0).numpy()
         all_concepts = torch.cat(all_concepts, dim=0).numpy()
-        plot_tsne(all_features, all_subjects, "T-SNE Visualization of EEG Features (by subjects)", f"/usr/data/Document/BrainStrata/BrainStrata/Retrieval/tsne_plot_by_subjects_prototype.png")
-        # plot_tsne(all_features, all_concepts, "T-SNE Visualization of EEG Features (by concepts)", f"/usr/data/Document/BrainStrata/BrainStrata/Retrieval/tsne_plot_by_concepts.png")
+        plot_tsne(all_features, all_subjects, "T-SNE Visualization of EEG Features (by subjects)", f"/usr/data/Document/BrainStrata/Retrieval/tsne_plot_by_subjects_prototype.png")
+        # plot_tsne(all_features, all_concepts, "T-SNE Visualization of EEG Features (by concepts)", f"/usr/data/Document/BrainStrata/Retrieval/tsne_plot_by_concepts.png")
 
     return average_loss, accuracy, top5_acc, subject_results
 
@@ -1138,7 +1137,6 @@ def main():
     parser.add_argument('--depth', type=int, default=1, help='Number of encoder layers (depth)')  # 新增depth参数
     parser.add_argument('--patch_size', type=int, default=25, help='Patch size for the eeg data')
     parser.add_argument('--dual_branch', action='store_true', default=False, help='Use dual-branch (seman and recon) encoder')
-    parser.add_argument('--num_register_tokens', type=int, default=0, help='Number of register tokens')
     # parser.add_argument('--subjects', nargs='+', default=['sub-01'], help='List of subject IDs (default: sub-01 to sub-10)')
     parser.add_argument('--eval', action='store_true', default=False, help='Evaluate the model')
     parser.add_argument('--ckpt_path', type=str, default=None, help='Path to the checkpoint file')
